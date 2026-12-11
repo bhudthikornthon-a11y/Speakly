@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Speakly — AI Pronunciation Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0b0d10;--panel:#14171c;--panel2:#1b1f26;--line:#2a3039;--text:#f2f4f7;--muted:#9aa3ad;
+    --accent:#ffd34d;--good:#22c55e;--mid:#facc15;--bad:#ef4444;--blue:#60a5fa}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{min-height:100%;background:radial-gradient(circle at 20% 0%,#1a2130,#0b0d10 55%) fixed;color:var(--text);
+    font-family:'Noto Sans Thai',system-ui,sans-serif}
+  body{padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .brand{font-size:28px;font-weight:700}.brand span{color:var(--accent)}
+  .brand small{display:block;font-size:13px;color:var(--muted);font-weight:400}
+  .tabs{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  .tab{background:none;border:0;color:var(--muted);font:inherit;font-size:15px;font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer}
+  .tab.on{background:var(--accent);color:#111}
+  .view{display:none}.view.on{display:block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 16px;
+    font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+  .btn:hover{border-color:#4b5563}.btn.primary{background:var(--accent);color:#111;border:0}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+  /* practice layout */
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:14px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 11px;
+    font:inherit;font-size:13px;cursor:pointer}
+  .chip.on{background:var(--accent);color:#111;border-color:var(--accent)}
+  .list{max-height:62vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--panel2);border:1px solid transparent;
+    border-radius:12px;padding:9px 12px;cursor:pointer;font-size:15px}
+  .item.on{border-color:var(--accent)}
+  .item .best{font-size:12px;border-radius:999px;padding:2px 8px;background:#262b33;color:var(--muted);flex:none}
+  .custom{display:flex;gap:6px;margin-top:10px}
+  .custom input{flex:1;min-width:0;background:#0e1115;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit}
+
+  .target{font-size:clamp(30px,5vw,52px);font-weight:700;line-height:1.2;letter-spacing:.01em}
+  .target .w{display:inline-block;border-radius:10px;padding:0 6px;margin:2px 0;transition:background .3s,color .3s}
+  .w.good{background:rgba(34,197,94,.18);color:#86efac}
+  .w.mid{background:rgba(250,204,21,.16);color:#fde68a}
+  .w.bad{background:rgba(239,68,68,.2);color:#fca5a5;text-decoration:underline wavy #ef4444 2px;text-underline-offset:6px}
+  .ipa{font-size:18px;color:var(--blue);margin-top:4px}
+  .tipbox{background:#10151c;border-left:4px solid var(--accent);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px;line-height:1.6}
+
+  .micArea{display:flex;flex-direction:column;align-items:center;gap:10px;margin:18px 0 6px}
+  #micBtn{width:96px;height:96px;border-radius:50%;border:0;background:var(--accent);color:#111;font-size:40px;cursor:pointer;
+    box-shadow:0 8px 30px rgba(255,211,77,.25);transition:transform .15s}
+  #micBtn.rec{background:var(--bad);color:#fff;animation:pulse 1s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}100%{box-shadow:0 0 0 24px rgba(239,68,68,0)}}
+  #live{width:100%;height:70px;display:block;border-radius:12px;background:#0e1115}
+  #micMsg{font-size:16px;font-weight:600;min-height:24px;text-align:center}
+  #interim{font-size:14px;color:var(--muted);min-height:20px;text-align:center}
+
+  /* result */
+  #result{display:none;margin-top:14px}
+  #result.show{display:block;animation:fade .35s}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .resTop{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center}
+  @media (max-width:560px){.resTop{grid-template-columns:1fr;justify-items:center}}
+  .ring{position:relative;width:140px;height:140px}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .num b{font-size:40px;line-height:1}
+  .ring .num span{font-size:13px;color:var(--muted)}
+  .heard{font-size:15px;margin-bottom:8px}
+  .fb{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .fb li{background:var(--panel2);border-radius:10px;padding:8px 12px;font-size:15px;line-height:1.55}
+  .badge{display:inline-block;font-size:12px;border-radius:999px;padding:2px 8px;margin-left:6px;background:#262b33;color:var(--muted)}
+  .charts{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
+  .chartBox{background:#0e1115;border-radius:12px;padding:8px 10px}
+  .chartBox h4{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:4px}
+  .chartBox canvas{width:100%;display:block;border-radius:6px}
+
+  /* progress */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .stat b{font-size:30px;display:block}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600}
+
+  /* settings */
+  .field{margin:12px 0}
+  .field label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+  .field input,.field select{width:100%;max-width:420px;background:#0e1115;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit}
+  .status{font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Speak<span>ly</span><small>AI ครูฝึกออกเสียงภาษาอังกฤษสำหรับคนไทย</small></div>
+    <nav class="tabs">
+      <button class="tab on" data-view="practice">🎙️ ฝึกออกเสียง</button>
+      <button class="tab" data-view="progress">📈 พัฒนาการ</button>
+      <button class="tab" data-view="settings">⚙️ ตั้งค่า</button>
+    </nav>
+  </header>
+
+  <!-- ================= PRACTICE ================= -->
+  <section class="view on" id="practice">
+    <div class="grid">
+      <aside class="card">
+        <div class="cats" id="cats"></div>
+        <div class="list" id="list"></div>
+        <div class="custom">
+          <input id="customIn" placeholder="พิมพ์คำหรือประโยคที่อยากฝึก">
+          <button class="btn" id="customBtn">ฝึก</button>
+        </div>
+      </aside>
+
+      <main class="card">
+        <div class="row" style="justify-content:space-between">
+          <span class="muted small" id="catLabel"></span>
+          <span class="muted small" id="modeLabel"></span>
+        </div>
+        <div class="target" id="target"></div>
+        <div class="ipa" id="ipa"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="sayBtn">🔊 ฟังเสียงต้นแบบ</button>
+          <button class="btn" id="slowBtn">🐢 ฟังช้า ๆ</button>
+          <button class="btn" id="nextBtn">คำถัดไป →</button>
+        </div>
+        <div class="tipbox" id="tip"></div>
+
+        <div class="micArea">
+          <button id="micBtn" aria-label="กดแล้วพูด">🎙️</button>
+          <div id="micMsg">กดปุ่มไมค์แล้วพูดตามคำด้านบน</div>
+          <div id="interim"></div>
+          <canvas id="live"></canvas>
+        </div>
+
+        <div id="result">
+          <div class="resTop">
+            <div class="ring">
+              <svg width="140" height="140"><circle cx="70" cy="70" r="60" stroke="#262b33" stroke-width="12" fill="none"/>
+                <circle id="ringArc" cx="70" cy="70" r="60" stroke="#22c55e" stroke-width="12" fill="none" stroke-linecap="round"
+                  stroke-dasharray="377" stroke-dashoffset="377" style="transition:stroke-dashoffset .8s"/></svg>
+              <div class="num"><b id="scoreNum">0</b><span id="scoreLbl">คะแนน</span></div>
+            </div>
+            <div>
+              <div class="heard" id="heard"></div>
+              <ul class="fb" id="feedback"></ul>
+              <div class="row" style="margin-top:10px">
+                <button class="btn" id="playMine">▶ ฟังเสียงตัวเอง</button>
+                <button class="btn" id="sayBtn2">🔊 ฟังต้นแบบ</button>
+                <button class="btn primary" id="retryBtn">🎙️ ลองอีกครั้ง</button>
+              </div>
+            </div>
+          </div>
+          <div class="charts">
+            <div class="chartBox"><h4>รูปคลื่นเสียง (Waveform) · ความดังตามเวลา</h4><canvas id="wave" height="110"></canvas></div>
+            <div class="chartBox"><h4>สเปกโตรแกรม (Spectrogram) · ความถี่ 0–6 kHz ตามเวลา ยิ่งสว่างยิ่งดัง</h4><canvas id="spec" height="170"></canvas></div>
+            <div class="chartBox"><h4>ระดับเสียง (Pitch) · เสียงสูง–ต่ำ และการขึ้นลงของน้ำเสียง</h4><canvas id="pitch" height="110"></canvas></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- ================= PROGRESS ================= -->
+  <section class="view" id="progress">
+    <div class="stats" id="stats"></div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-bottom:8px">คะแนน 30 ครั้งล่าสุด</h3>
+      <svg id="histChart" viewBox="0 0 700 220" style="width:100%;height:auto"></svg>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h3>คำที่ฝึกแล้ว</h3>
+        <button class="btn" id="clearHist">ล้างประวัติ</button>
+      </div>
+      <table><thead><tr><th>คำ / ประโยค</th><th>ครั้ง</th><th>ล่าสุด</th><th>ดีที่สุด</th><th>แนวโน้ม</th></tr></thead>
+        <tbody id="histTable"></tbody></table>
+    </div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section class="view" id="settings">
+    <div class="card">
+      <h3>ระบบวิเคราะห์เสียง</h3>
+      <p class="muted small" style="margin-top:4px">ใช้ระบบรู้จำเสียงของเบราว์เซอร์ได้ฟรีอยู่แล้ว ถ้าใส่ Gemini API key ด้วย
+        AI จะฟังไฟล์เสียงจริงของคุณแล้ววิเคราะห์ละเอียดขึ้นว่าออกเสียงตรงไหนผิด พร้อมคำแนะนำเป็นภาษาไทย</p>
+      <div class="field"><label>Gemini API key (ไม่บังคับ · ขอได้ที่ aistudio.google.com · เก็บในเครื่องนี้เท่านั้น)</label>
+        <input type="password" id="apiKey" placeholder="วาง key ที่นี่" autocomplete="off"></div>
+      <div class="field"><label>โมเดล AI</label><input id="model" value="gemini-flash-latest"></div>
+      <div class="field"><label>สำเนียง</label>
+        <select id="accent"><option value="en-US">อเมริกัน (en-US)</option><option value="en-GB">อังกฤษ (en-GB)</option></select></div>
+      <div class="row"><button class="btn primary" id="testAI">ทดสอบการเชื่อมต่อ AI</button></div>
+      <div class="status" id="aiStatus"></div>
+      <div class="status muted" id="srStatus"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* =====================================================================
+   Word bank — focused on sounds Thai speakers find hard
+   ===================================================================== */
+const BANK = [
+  { cat: 'TH', text: 'think', ipa: '/θɪŋk/', tip: 'เสียง TH ไม่มีในภาษาไทย วางปลายลิ้นไว้ระหว่างฟันบนกับฟันล่างแล้วเป่าลมออก อย่าออกเป็น "ทิงค์" หรือ "ฟิงค์"' },
+  { cat: 'TH', text: 'three', ipa: '/θriː/', tip: 'ขึ้นต้นด้วยลิ้นแตะฟัน (TH) แล้วตามด้วย R ลากสระ "อี" ยาว ไม่ใช่ "ทรี"' },
+  { cat: 'TH', text: 'this', ipa: '/ðɪs/', tip: 'TH แบบก้อง: ลิ้นแตะฟันแล้วให้คอสั่น ไม่ใช่ "ดิส" และปิดท้ายด้วยเสียง s ชัด ๆ' },
+  { cat: 'TH', text: 'thank you', ipa: '/θæŋk juː/', tip: 'ลิ้นแตะฟันก่อนแล้วค่อยเปิดปากกว้างเป็นสระ "แอ" ไม่ใช่ "แต้งกิ้ว"' },
+  { cat: 'TH', text: 'months', ipa: '/mʌnθs/', tip: 'ท้ายคำมีทั้ง TH และ S ติดกัน (nθs) ให้ลิ้นแตะฟันแล้วตามด้วยเสียงลม s' },
+  { cat: 'R / L', text: 'light', ipa: '/laɪt/', tip: 'L: ปลายลิ้นแตะปุ่มเหงือกหลังฟันบน แล้วปิดท้ายด้วย t เบา ๆ' },
+  { cat: 'R / L', text: 'right', ipa: '/raɪt/', tip: 'R: ลิ้นไม่แตะอะไรเลย ม้วนปลายลิ้นขึ้นเล็กน้อยและห่อปาก ไม่ใช่ "ไลท์"' },
+  { cat: 'R / L', text: 'really', ipa: '/ˈrɪəli/', tip: 'ขึ้นต้น R (ลิ้นไม่แตะ) แล้วจบด้วย L (ลิ้นแตะเหงือก) ฝึกช้า ๆ: รี-เอิ่ล-ลี่' },
+  { cat: 'R / L', text: 'world', ipa: '/wɜːrld/', tip: 'ห่อปาก "เวอ" แล้วม้วนลิ้น R ตามด้วยลิ้นแตะ L และปิดด้วย d ให้ครบ' },
+  { cat: 'R / L', text: 'girl', ipa: '/ɡɜːrl/', tip: 'สระ "เออ" ยาว ม้วนลิ้น R แล้วจบด้วยลิ้นแตะ L ไม่ใช่ "เกิร์ล" แบบไทย' },
+  { cat: 'V / W / Z', text: 'very', ipa: '/ˈveri/', tip: 'V: ฟันบนแตะริมฝีปากล่างแล้วทำเสียงสั่น ไม่ใช่เสียง ว แบบไทย' },
+  { cat: 'V / W / Z', text: 'vegetable', ipa: '/ˈvedʒtəbəl/', tip: 'มีแค่ 3 พยางค์ "VEJ-tuh-bul" ไม่ใช่ เว-จี-เท-เบิ้ล และ V ต้องฟันแตะปาก' },
+  { cat: 'V / W / Z', text: 'wine', ipa: '/waɪn/', tip: 'W: ห่อปากกลมแล้วคลายออก ปากไม่แตะฟัน (ต่างจาก vine ที่ฟันแตะปาก)' },
+  { cat: 'V / W / Z', text: 'zoo', ipa: '/zuː/', tip: 'Z ต้องก้องเหมือนเสียงผึ้ง "ซซซ" ที่คอสั่น ไม่ใช่ "ซู" แบบไม่ก้อง' },
+  { cat: 'เสียงท้าย', text: 'asked', ipa: '/æskt/', tip: 'ท้ายคำมี s-k-t ติดกัน ต้องออกให้ครบ ไม่ใช่ "อาส" เฉย ๆ' },
+  { cat: 'เสียงท้าย', text: 'clothes', ipa: '/kloʊðz/', tip: 'ออกเสียงพยางค์เดียว ลงท้ายด้วย TH ก้องแล้วตามด้วย Z ไม่ใช่ "โคล-ธส"' },
+  { cat: 'เสียงท้าย', text: 'sheet', ipa: '/ʃiːt/', tip: 'SH ห่อปากยื่นออกมา สระ "อี" ยาว และต้องได้ยินเสียง t ท้ายคำ' },
+  { cat: 'เสียงท้าย', text: 'squirrel', ipa: '/ˈskwɜːrəl/', tip: 'skw ติดกันในจังหวะเดียว แล้ว "เวอ-เริ่ล" จบด้วย L' },
+  { cat: 'การเน้นพยางค์', text: 'comfortable', ipa: '/ˈkʌmftəbəl/', tip: 'เน้นพยางค์แรกและพูดแค่ 3 พยางค์ "KUMF-tuh-bul" ไม่ใช่ คอม-ฟอร์ท-เท-เบิ้ล' },
+  { cat: 'การเน้นพยางค์', text: 'photographer', ipa: '/fəˈtɑːɡrəfər/', tip: 'เน้นพยางค์ที่ 2 "fuh-TOG-ruh-fer" ต่างจาก PHO-to-graph ที่เน้นพยางค์แรก' },
+  { cat: 'การเน้นพยางค์', text: 'develop', ipa: '/dɪˈveləp/', tip: 'เน้นพยางค์กลาง "dih-VEL-up" อย่าเน้นทุกพยางค์เท่ากันแบบภาษาไทย' },
+  { cat: 'ประโยค', text: 'Thank you very much', ipa: '/θæŋk juː ˈveri mʌtʃ/', tip: 'ระวัง TH ใน thank และ V ใน very เชื่อมคำให้ลื่นเป็นจังหวะเดียว' },
+  { cat: 'ประโยค', text: 'I would like a glass of water', ipa: '/aɪ wʊd laɪk ə ɡlæs əv ˈwɔːtər/', tip: 'would ออกเบา ๆ "วุด" · glass มี L ควบ · water ปิดท้ายเบา ๆ' },
+  { cat: 'ประโยค', text: 'The weather is really nice today', ipa: '/ðə ˈweðər ɪz ˈrɪəli naɪs təˈdeɪ/', tip: 'TH ก้องใน the และ weather · really มีทั้ง R และ L · เน้น NICE' },
+  { cat: 'ประโยค', text: 'She sells seashells by the seashore', ipa: '/ʃiː selz ˈsiːʃelz baɪ ðə ˈsiːʃɔːr/', tip: 'สลับ SH (ห่อปาก) กับ S (ยิงฟัน) ให้ชัด ฝึกช้า ๆ ก่อนแล้วค่อยเร็วขึ้น' }
+];
+const CATS = ['ทั้งหมด', ...new Set(BANK.map(b => b.cat))];
+
+/* =====================================================================
+   State, storage, helpers
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const settings = Object.assign({ key: '', model: 'gemini-flash-latest', accent: 'en-US' }, store.get('speakly-settings', {}));
+if (!settings.key) { const fr = store.get('fingerreader-ai', {}); if (fr.key) settings.key = fr.key; }   // reuse key from FingerReader on the same site
+let history = store.get('speakly-history', []);
+let cat = 'ทั้งหมด', current = BANK[0];
+
+/* =====================================================================
+   Tabs & word list
+   ===================================================================== */
+$$('.tab').forEach(t => t.onclick = () => {
+  $$('.tab').forEach(x => x.classList.toggle('on', x === t));
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === t.dataset.view));
+  if (t.dataset.view === 'progress') renderProgress();
+});
+
+function bestFor(text) {
+  const h = history.filter(x => x.text.toLowerCase() === text.toLowerCase());
+  return h.length ? Math.max(...h.map(x => x.score)) : null;
+}
+function renderCats() {
+  $('#cats').innerHTML = CATS.map(c => `<button class="chip ${c === cat ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $$('#cats .chip').forEach(b => b.onclick = () => { cat = b.dataset.c; renderCats(); renderList(); });
+}
+function renderList() {
+  const items = BANK.filter(b => cat === 'ทั้งหมด' || b.cat === cat);
+  $('#list').innerHTML = items.map(b => {
+    const best = bestFor(b.text);
+    return `<div class="item ${b === current ? 'on' : ''}" data-i="${BANK.indexOf(b)}"><span>${esc(b.text)}</span>
+      <span class="best" style="${best != null ? 'color:' + colorFor(best) : ''}">${best != null ? '★ ' + best : 'ยังไม่ฝึก'}</span></div>`;
+  }).join('');
+  $$('#list .item').forEach(el => el.onclick = () => selectItem(BANK[+el.dataset.i]));
+}
+function selectItem(item) {
+  current = item;
+  $('#catLabel').textContent = item.cat;
+  $('#target').innerHTML = splitWords(item.text).map(w => `<span class="w">${esc(w)}</span>`).join(' ');
+  $('#ipa').textContent = item.ipa || '';
+  $('#tip').innerHTML = '💡 ' + esc(item.tip || 'ฟังเสียงต้นแบบก่อน แล้วพูดตามช้า ๆ ให้ชัดทุกพยางค์');
+  $('#result').classList.remove('show');
+  $('#interim').textContent = '';
+  $('#micMsg').textContent = 'กดปุ่มไมค์แล้วพูดตามคำด้านบน';
+  renderList();
+}
+$('#customBtn').onclick = () => {
+  const t = $('#customIn').value.trim();
+  if (!t) return;
+  selectItem({ cat: 'คำของฉัน', text: t, ipa: '', tip: '' });
+  $('#customIn').value = '';
+};
+$('#customIn').onkeydown = e => { if (e.key === 'Enter') $('#customBtn').click(); };
+$('#nextBtn').onclick = () => {
+  const items = BANK.filter(b => cat === 'ทั้งหมด' || b.cat === cat);
+  const i = items.indexOf(current);
+  selectItem(items[(i + 1) % items.length] || BANK[0]);
+};
+
+/* =====================================================================
+   Text-to-speech reference
+   ===================================================================== */
+let voices = [];
+const loadVoices = () => { voices = speechSynthesis.getVoices(); };
+loadVoices(); speechSynthesis.onvoiceschanged = loadVoices;
+function sayRef(rate = 0.9) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(current.text);
+  u.lang = settings.accent;
+  const v = voices.find(v => v.lang.replace('_', '-') === settings.accent) || voices.find(v => v.lang.startsWith('en'));
+  if (v) u.voice = v;
+  u.rate = rate;
+  speechSynthesis.speak(u);
+}
+$('#sayBtn').onclick = () => sayRef(0.9);
+$('#sayBtn2').onclick = () => sayRef(0.9);
+$('#slowBtn').onclick = () => sayRef(0.55);
+
+/* =====================================================================
+   Microphone, live waveform, recording with auto-stop
+   ===================================================================== */
+let ac = null, micStream = null, analyser = null, proc = null;
+let recording = false, chunks = [], vad = null, lastPCM = null, lastRate = 48000;
+const live = $('#live'), lctx = live.getContext('2d');
+
+async function ensureMic() {
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state !== 'running') await ac.resume();
+  if (micStream) return;
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const src = ac.createMediaStreamSource(micStream);
+  analyser = ac.createAnalyser(); analyser.fftSize = 2048;
+  proc = ac.createScriptProcessor(4096, 1, 1);
+  src.connect(analyser);
+  src.connect(proc);
+  proc.connect(ac.destination);                 // needed for the processor to run; it outputs silence
+  proc.onaudioprocess = e => {
+    e.outputBuffer.getChannelData(0).fill(0);
+    if (!recording) return;
+    const d = e.inputBuffer.getChannelData(0);
+    chunks.push(new Float32Array(d));
+    updateVAD(d);
+  };
+  lastRate = ac.sampleRate;
+  drawLive();
+}
+
+function drawLive() {
+  requestAnimationFrame(drawLive);
+  const dpr = window.devicePixelRatio || 1, W = live.clientWidth, H = live.clientHeight;
+  if (live.width !== W * dpr) { live.width = W * dpr; live.height = H * dpr; }
+  lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lctx.clearRect(0, 0, W, H);
+  if (!analyser) return;
+  const buf = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(buf);
+  lctx.strokeStyle = recording ? '#ef4444' : '#4b5563';
+  lctx.lineWidth = 2;
+  lctx.beginPath();
+  for (let i = 0; i < W; i++) {
+    const v = buf[Math.floor(i / W * buf.length)];
+    const y = H / 2 - v * H * 1.6;
+    i ? lctx.lineTo(i, y) : lctx.moveTo(i, y);
+  }
+  lctx.stroke();
+}
+
+// voice activity detection: stop automatically ~1 s after you finish talking
+function updateVAD(d) {
+  let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+  const rms = Math.sqrt(s / d.length), chunkMs = d.length / lastRate * 1000;
+  vad.elapsed += chunkMs;
+  if (!vad.started) {
+    vad.noise = vad.noise * 0.9 + rms * 0.1;
+    if (rms > Math.max(0.015, vad.noise * 3)) { vad.started = true; vad.thr = Math.max(0.01, vad.noise * 2); $('#micMsg').textContent = '🔴 กำลังฟัง... พูดจบแล้วรอสักครู่'; }
+    else if (vad.elapsed > 6000) stopRecording('timeout');
+    return;
+  }
+  vad.speechMs += chunkMs;
+  if (rms < vad.thr) vad.silentMs += chunkMs; else vad.silentMs = 0;
+  if ((vad.silentMs > 1000 && vad.speechMs > 600) || vad.elapsed > 9000) stopRecording('auto');
+}
+
+/* ---------- speech recognition (browser) ---------- */
+let sr = null, srResult = null, srDone = null;
+function startSR() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  srResult = { alts: [], interim: '', error: SR ? null : 'unsupported' };
+  if (!SR) { srDone = Promise.resolve(); return; }
+  sr = new SR();
+  sr.lang = settings.accent; sr.continuous = true; sr.interimResults = true; sr.maxAlternatives = 5;
+  srDone = new Promise(resolve => {
+    sr.onresult = e => {
+      const res = [...e.results];
+      if (res.length === 1) {
+        srResult.alts = [...res[0]].map(a => ({ transcript: a.transcript, confidence: a.confidence || 0 }));
+      } else {
+        srResult.alts = [{ transcript: res.map(r => r[0].transcript).join(' '), confidence: Math.min(...res.map(r => r[0].confidence || 0)) }];
+      }
+      srResult.interim = res.map(r => r[0].transcript).join(' ');
+      $('#interim').textContent = 'ได้ยินว่า: ' + srResult.interim;
+    };
+    sr.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') srResult.error = e.error; };
+    sr.onend = resolve;
+  });
+  try { sr.start(); } catch (e) { srResult.error = 'start-failed'; }
+}
+
+async function startRecording() {
+  try { await ensureMic(); }
+  catch (e) { $('#micMsg').textContent = 'เปิดไมค์ไม่ได้: ' + e.message; return; }
+  speechSynthesis.cancel();
+  chunks = [];
+  vad = { started: false, noise: 0.01, thr: 0.02, silentMs: 0, speechMs: 0, elapsed: 0 };
+  recording = true;
+  $('#micBtn').classList.add('rec'); $('#micBtn').textContent = '⏹';
+  $('#micMsg').textContent = '🎙️ พูดได้เลย: "' + current.text + '"';
+  $('#interim').textContent = '';
+  $('#result').classList.remove('show');
+  $$('#target .w').forEach(w => w.className = 'w');
+  startSR();
+}
+
+async function stopRecording(reason) {
+  if (!recording) return;
+  recording = false;
+  $('#micBtn').classList.remove('rec'); $('#micBtn').textContent = '🎙️';
+  if (sr) { try { sr.stop(); } catch {} }
+  const pcm = concat(chunks);
+  if (reason === 'timeout' || !vad.started) {
+    if (sr) try { sr.abort(); } catch {}
+    $('#micMsg').textContent = 'ไม่ได้ยินเสียงพูด ลองพูดดังขึ้นหรือเข้าใกล้ไมค์';
+    return;
+  }
+  $('#micMsg').textContent = '⏳ กำลังวิเคราะห์เสียง...';
+  await Promise.race([srDone, sleep(2500)]);
+  lastPCM = pcm;
+  await analyze(pcm, lastRate);
+}
+$('#micBtn').onclick = () => recording ? stopRecording('manual') : startRecording();
+$('#retryBtn').onclick = () => startRecording();
+
+function concat(list) {
+  const n = list.reduce((a, b) => a + b.length, 0), out = new Float32Array(n);
+  let o = 0; for (const c of list) { out.set(c, o); o += c.length; }
+  return out;
+}
+
+/* =====================================================================
+   Scoring from speech recognition
+   ===================================================================== */
+const norm = s => s.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const splitWords = s => s.trim().split(/\s+/);
+
+function lev(a, b) {
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+// rough sound-alike key so homophones (right/write) are not marked wrong, while R/L, V/B, TH/T stay different
+function soundKey(w) {
+  let s = w.toLowerCase().replace(/[^a-z]/g, '');
+  s = s.replace(/^wr/, 'r').replace(/^kn/, 'n').replace(/gh/g, '').replace(/ph/g, 'f').replace(/ck/g, 'k')
+       .replace(/tch/g, 'ch').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/q/g, 'k').replace(/x/g, 'ks')
+       .replace(/dg/g, 'j').replace(/th/g, '0').replace(/sh/g, 'x');
+  s = s[0] + s.slice(1).replace(/[aeiouy]/g, '');
+  return s.replace(/(.)\1+/g, '$1');
+}
+function wordSim(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  let s = 1 - lev(a, b) / Math.max(a.length, b.length);
+  if (soundKey(a) === soundKey(b)) s = Math.max(s, 0.95);
+  return s;
+}
+// align target words with heard words (edit-distance alignment on whole words)
+function alignWords(t, h) {
+  const m = t.length, n = h.length;
+  const D = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = 1; i <= m; i++) D[i][0] = i;
+  for (let j = 1; j <= n; j++) D[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
+    D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (1 - wordSim(t[i - 1], h[j - 1])));
+  const map = Array(m).fill(null);
+  let i = m, j = n;
+  while (i > 0 && j > 0) {
+    if (Math.abs(D[i][j] - (D[i - 1][j - 1] + 1 - wordSim(t[i - 1], h[j - 1]))) < 1e-9) { map[i - 1] = h[j - 1]; i--; j--; }
+    else if (Math.abs(D[i][j] - (D[i - 1][j] + 1)) < 1e-9) i--;
+    else j--;
+  }
+  return map;
+}
+function scoreFromSR(target, alts) {
+  const tw = norm(target).split(' ').filter(Boolean);
+  let best = null;
+  for (const [rank, alt] of alts.entries()) {
+    const hw = norm(alt.transcript).split(' ').filter(Boolean);
+    if (!hw.length) continue;
+    // also try the heard words glued together ("sea shells" vs "seashells")
+    const map = alignWords(tw, hw);
+    const sims = tw.map((w, k) => Math.max(wordSim(w, map[k]), tw.length === 1 ? wordSim(w, hw.join('')) : 0));
+    const extra = Math.max(0, hw.length - tw.length);
+    // the recogniser's 2nd–5th guesses count for less: if it mostly heard something else, the word wasn't clear
+    const rankF = 1 - 0.12 * rank;
+    const s = (sims.reduce((a, b) => a + b, 0) / tw.length - extra * 0.05) * rankF;
+    if (!best || s > best.s) best = { s, rank, sims: sims.map(v => v * rankF), map, heard: alt.transcript, conf: alt.confidence };
+  }
+  if (!best) return null;
+  // what the recogniser heard first is what a listener would most likely hear
+  const top = norm(alts[0].transcript).split(' ').filter(Boolean);
+  const topMap = alignWords(tw, top);
+  const words = tw.map((w, k) => {
+    let sc = best.sims[k] * 100;
+    const firstHeard = topMap[k];
+    if (best.rank > 0 && wordSim(w, firstHeard) < 0.95) sc = Math.min(sc, 75);   // only matched on a later guess → unclear
+    return { word: w, score: Math.round(sc), heard: firstHeard || best.map[k] };
+  });
+  // overall: mostly the average, but one badly-said word should pull it down noticeably
+  const avg = words.reduce((a, b) => a + b.score, 0) / words.length, worst = Math.min(...words.map(w => w.score));
+  let score = words.length > 1 ? 0.6 * avg + 0.4 * worst : avg;
+  if (best.conf > 0 && best.conf < 1) score *= 0.85 + 0.15 * best.conf;
+  return { score: Math.round(clamp(score, 0, 100)), heard: alts[0].transcript, words };
+}
+
+/* =====================================================================
+   AI analysis (Gemini listens to the actual audio)
+   ===================================================================== */
+function toWav16k(pcm, rate) {
+  const ratio = rate / 16000, n = Math.floor(pcm.length / ratio), out = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(pcm.length, Math.floor((i + 1) * ratio));
+    let s = 0; for (let k = a; k < b; k++) s += pcm[k];
+    out[i] = clamp(s / Math.max(1, b - a), -1, 1) * 32767;
+  }
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true);
+  v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  new Int16Array(buf, 44).set(out);
+  return buf;
+}
+function b64(buf) {
+  const bytes = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function gemini(parts, json = true) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent?key=${encodeURIComponent(settings.key)}`;
+  const res = await fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts }], generationConfig: Object.assign({ temperature: 0.2 }, json ? { responseMimeType: 'application/json' } : {}) })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + res.status);
+  return ((j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || []).map(p => p.text || '').join('');
+}
+async function aiAnalyze(pcm, rate, target) {
+  const prompt =
+`You are a friendly English pronunciation coach for Thai learners.
+Target text: "${target}" (accent: ${settings.accent}).
+Listen to the learner's recording and judge ONLY pronunciation (sounds, stress, final consonants), not grammar.
+Common Thai-speaker issues: TH→T/D/F, R↔L, V→W, missing final consonants and clusters, Z→S, wrong word stress, short vs long vowels.
+Return JSON only:
+{"score": 0-100, "heard": "what you actually heard",
+ "words": [{"word": "<each target word in order>", "score": 0-100, "issue": "<short Thai explanation of the mistake, empty if fine>"}],
+ "tips": ["<1-3 short practical tips in Thai>"]}`;
+  const txt = await gemini([{ text: prompt }, { inline_data: { mime_type: 'audio/wav', data: b64(toWav16k(pcm, rate)) } }]);
+  const data = JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
+  data.score = Math.round(clamp(+data.score || 0, 0, 100));
+  return data;
+}
+
+/* =====================================================================
+   Analysis pipeline
+   ===================================================================== */
+function trim(pcm, rate) {
+  const win = Math.round(rate * 0.02), rms = [];
+  for (let i = 0; i + win <= pcm.length; i += win) { let s = 0; for (let k = i; k < i + win; k++) s += pcm[k] * pcm[k]; rms.push(Math.sqrt(s / win)); }
+  const mx = Math.max(...rms, 1e-6), thr = mx * 0.08;
+  let a = rms.findIndex(v => v > thr), b = rms.length - 1 - [...rms].reverse().findIndex(v => v > thr);
+  a = Math.max(0, a * win - rate * 0.12); b = Math.min(pcm.length, (b + 1) * win + rate * 0.15);
+  return pcm.subarray(a, b);
+}
+const colorFor = s => s >= 85 ? '#22c55e' : s >= 65 ? '#facc15' : '#ef4444';
+const clsFor = s => s >= 85 ? 'good' : s >= 65 ? 'mid' : 'bad';
+
+async function analyze(rawPcm, rate) {
+  const pcm = trim(rawPcm, rate);
+  let peak = 0; for (const v of pcm) peak = Math.max(peak, Math.abs(v));
+  $('#result').classList.add('show');          // must be visible before drawing, or the canvases have no width
+  drawWave(pcm, rate); drawSpec(pcm, rate); drawPitch(pcm, rate);
+
+  let res = null, mode = '', aiErr = '';
+  if (settings.key) {
+    try { res = aiAnalyze(pcm, rate, current.text); res = await res; mode = 'AI'; }
+    catch (e) { console.error(e); aiErr = String(e.message || e); res = null; }
+  }
+  if (!res && srResult.alts.length) { res = scoreFromSR(current.text, srResult.alts); mode = 'browser'; }
+
+  const fb = [];
+  if (!res) {
+    const why = srResult.error === 'unsupported' ? 'เบราว์เซอร์นี้ไม่มีระบบรู้จำเสียง ใช้ Chrome หรือ Safari หรือใส่ Gemini API key ในหน้าตั้งค่า'
+              : srResult.error === 'not-allowed' || srResult.error === 'service-not-allowed' ? 'ระบบรู้จำเสียงถูกบล็อก เปิดเว็บผ่าน https/localhost ด้วย Chrome หรือ Safari หรือใส่ Gemini API key'
+              : srResult.error === 'network' ? 'ระบบรู้จำเสียงต้องต่ออินเทอร์เน็ต'
+              : 'ฟังไม่ออกว่าพูดคำว่าอะไร ลองพูดให้ชัดและดังขึ้นอีกนิด';
+    $('#micMsg').textContent = '⚠️ ' + why;
+    if (aiErr) $('#micMsg').textContent += ' · AI: ' + aiErr;
+    showResult({ score: 0, heard: '', words: splitWords(current.text).map(w => ({ word: w, score: 0 })) }, ['ยังให้คะแนนไม่ได้ แต่ดูกราฟเสียงด้านล่างได้'], 'none', true);
+    return;
+  }
+
+  // feedback lines
+  res.words.forEach(w => {
+    if (w.score >= 85) return;
+    if (w.issue) fb.push(`<b>${esc(w.word)}</b> — ${esc(w.issue)}`);
+    else if (w.heard && norm(w.heard) !== norm(w.word)) fb.push(`<b>${esc(w.word)}</b> — ระบบได้ยินเป็น "<i>${esc(w.heard)}</i>" ลองออกเสียงให้ชัดขึ้น`);
+    else fb.push(`<b>${esc(w.word)}</b> — ${w.heard ? 'ยังไม่ชัด' : 'ไม่ได้ยินคำนี้ อาจพูดตกหรือเบาเกินไป'}`);
+  });
+  (res.tips || []).forEach(t => fb.push('💡 ' + esc(t)));
+  if (res.score < 85 && current.tip && !(res.tips || []).length) fb.push('💡 ' + esc(current.tip));
+  if (peak < 0.06) fb.push('🔈 เสียงเบาไป พูดดังขึ้นหรือเข้าใกล้ไมค์อีกนิด');
+  if (peak > 0.98) fb.push('📢 เสียงดังจนแตก ถอยห่างจากไมค์เล็กน้อย');
+  if (!fb.length) fb.push('🎉 ออกเสียงได้ชัดเจนมาก ลองคำถัดไปได้เลย');
+  if (aiErr) fb.push('⚠️ AI ใช้ไม่ได้ตอนนี้ (' + esc(aiErr.slice(0, 80)) + ') จึงให้คะแนนด้วยระบบของเบราว์เซอร์แทน');
+
+  showResult(res, fb, mode);
+  history.push({ t: Date.now(), text: current.text, score: res.score, mode });
+  if (history.length > 1000) history = history.slice(-1000);
+  store.set('speakly-history', history);
+  renderList();
+  $('#micMsg').textContent = res.score >= 85 ? 'เยี่ยมมาก! 🎉' : res.score >= 65 ? 'ใกล้แล้ว ลองอีกครั้ง 💪' : 'ฟังต้นแบบแล้วลองใหม่นะ 🙂';
+}
+
+function showResult(res, fb, mode, raw = false) {
+  $('#result').classList.add('show');
+  const s = res.score;
+  $('#scoreNum').textContent = raw ? '–' : s;
+  $('#scoreLbl').textContent = raw ? 'ยังไม่มีคะแนน' : s >= 85 ? 'ดีมาก' : s >= 65 ? 'พอใช้' : 'ต้องฝึกเพิ่ม';
+  $('#ringArc').style.stroke = colorFor(s);
+  $('#ringArc').style.strokeDashoffset = 377 * (1 - s / 100);
+  $('#heard').innerHTML = res.heard
+    ? `${mode === 'AI' ? '🤖 AI ได้ยินว่า' : '👂 ระบบได้ยินว่า'}: "<b>${esc(res.heard)}</b>" <span class="badge">${mode === 'AI' ? 'วิเคราะห์โดย AI' : 'ระบบรู้จำเสียงของเบราว์เซอร์'}</span>`
+    : '';
+  $('#feedback').innerHTML = fb.map(f => `<li>${f}</li>`).join('');
+  // colour each target word
+  const spans = $$('#target .w'), tw = splitWords(current.text);
+  spans.forEach((sp, k) => {
+    const w = res.words[k] || res.words.find(x => norm(x.word) === norm(tw[k]));
+    sp.className = 'w' + (w && !raw ? ' ' + clsFor(w.score) : '');
+    sp.title = w ? `${w.score} คะแนน` : '';
+  });
+}
+
+$('#playMine').onclick = () => {
+  if (!lastPCM || !ac) return;
+  const p = trim(lastPCM, lastRate), b = ac.createBuffer(1, p.length, lastRate);
+  b.copyToChannel(p, 0);
+  const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start();
+};
+
+/* =====================================================================
+   Charts: waveform, spectrogram, pitch
+   ===================================================================== */
+function prep(cv) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = +cv.getAttribute('height');
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  return { c, W, H };
+}
+function timeAxis(c, W, H, dur) {
+  c.fillStyle = '#6b7280'; c.font = '11px sans-serif';
+  const step = dur > 4 ? 1 : 0.5;
+  for (let t = step; t < dur; t += step) { const x = t / dur * W; c.fillRect(x, H - 4, 1, 4); c.fillText(t.toFixed(1) + 's', x + 2, H - 6); }
+}
+function drawWave(pcm, rate) {
+  const { c, W, H } = prep($('#wave'));
+  const per = pcm.length / W;
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ffd34d'); g.addColorStop(.5, '#f59e0b'); g.addColorStop(1, '#ffd34d');
+  c.fillStyle = g;
+  for (let x = 0; x < W; x++) {
+    let mn = 1, mx = -1;
+    for (let i = Math.floor(x * per); i < Math.floor((x + 1) * per); i++) { const v = pcm[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    const y1 = H / 2 - mx * H * 0.48, y2 = H / 2 - mn * H * 0.48;
+    c.fillRect(x, y1, 1, Math.max(1, y2 - y1));
+  }
+  timeAxis(c, W, H, pcm.length / rate);
+}
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+function downsample16k(pcm, rate) {
+  const ratio = rate / 16000, n = Math.floor(pcm.length / ratio), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * ratio), b = Math.floor((i + 1) * ratio); let s = 0; for (let k = a; k < b; k++) s += pcm[k]; out[i] = s / Math.max(1, b - a); }
+  return out;
+}
+function heat(v) {   // 0..1 -> colour (navy → purple → orange → yellow)
+  const stops = [[0, [11, 13, 30]], [0.35, [88, 28, 135]], [0.65, [234, 88, 12]], [1, [253, 230, 138]]];
+  for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) {
+    const [p0, c0] = stops[i - 1], [p1, c1] = stops[i], t = (v - p0) / (p1 - p0);
+    return c0.map((c, k) => Math.round(c + (c1[k] - c) * t));
+  }
+  return stops[stops.length - 1][1];
+}
+function drawSpec(pcm, rate) {
+  const { c, W, H } = prep($('#spec'));
+  const x = downsample16k(pcm, rate), N = 512, hop = 128, maxBin = Math.floor(6000 / 16000 * N);
+  const frames = Math.max(1, Math.floor((x.length - N) / hop)), win = new Float32Array(N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+  const mags = []; let top = -Infinity;
+  for (let f = 0; f < frames; f++) {
+    const re = new Float32Array(N), im = new Float32Array(N);
+    for (let i = 0; i < N; i++) re[i] = (x[f * hop + i] || 0) * win[i];
+    fft(re, im);
+    const col = new Float32Array(maxBin);
+    for (let b = 0; b < maxBin; b++) { const db = 10 * Math.log10(re[b] * re[b] + im[b] * im[b] + 1e-12); col[b] = db; if (db > top) top = db; }
+    mags.push(col);
+  }
+  const off = document.createElement('canvas'); off.width = frames; off.height = maxBin;
+  const octx = off.getContext('2d'), img = octx.createImageData(frames, maxBin);
+  for (let f = 0; f < frames; f++) for (let b = 0; b < maxBin; b++) {
+    const v = clamp((mags[f][b] - (top - 70)) / 70, 0, 1), [r, g, bl] = heat(v), p = ((maxBin - 1 - b) * frames + f) * 4;
+    img.data[p] = r; img.data[p + 1] = g; img.data[p + 2] = bl; img.data[p + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  c.imageSmoothingEnabled = true;
+  c.drawImage(off, 0, 0, W, H);
+  c.fillStyle = 'rgba(255,255,255,.65)'; c.font = '11px sans-serif';
+  [1000, 2000, 3000, 4000, 5000].forEach(hz => { const y = H - hz / 6000 * H; c.fillRect(0, y, 6, 1); c.fillText(hz / 1000 + 'k', 8, y + 4); });
+  timeAxis(c, W, H, pcm.length / rate);
+}
+function drawPitch(pcm, rate) {
+  const { c, W, H } = prep($('#pitch'));
+  const x = downsample16k(pcm, rate), N = 640, hop = 160, minL = 40, maxL = 228;   // 70–400 Hz
+  const pts = [], frames = Math.max(1, Math.floor((x.length - N) / hop));
+  let mxR = 0; for (const v of x) mxR = Math.max(mxR, Math.abs(v));
+  for (let f = 0; f < frames; f++) {
+    const s = f * hop; let e = 0; for (let i = 0; i < N; i++) e += x[s + i] * x[s + i];
+    if (Math.sqrt(e / N) < mxR * 0.06) { pts.push(null); continue; }
+    let best = 0, bl = 0;
+    for (let L = minL; L <= maxL; L++) {
+      let num = 0, d1 = 0, d2 = 0;
+      for (let i = 0; i < N - L; i++) { const a = x[s + i], b = x[s + i + L]; num += a * b; d1 += a * a; d2 += b * b; }
+      const r = num / Math.sqrt(d1 * d2 + 1e-12);
+      if (r > best) { best = r; bl = L; }
+    }
+    pts.push(best > 0.55 ? 16000 / bl : null);
+  }
+  c.strokeStyle = '#2a3039'; c.fillStyle = '#6b7280'; c.font = '11px sans-serif';
+  [100, 200, 300].forEach(hz => { const y = H - (hz - 50) / 350 * H; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.fillText(hz + ' Hz', 4, y - 2); });
+  // 5-point median filter removes octave-jump spikes
+  const sm = pts.map((p, i) => {
+    if (p == null) return null;
+    const w = pts.slice(Math.max(0, i - 2), i + 3).filter(v => v != null).sort((a, b) => a - b);
+    return w[Math.floor(w.length / 2)];
+  });
+  c.strokeStyle = '#60a5fa'; c.lineWidth = 3; c.lineJoin = 'round';
+  c.beginPath(); let pen = false;
+  sm.forEach((p, i) => {
+    if (p == null) { pen = false; return; }
+    const px = i / sm.length * W, py = H - (clamp(p, 50, 400) - 50) / 350 * H;
+    pen ? c.lineTo(px, py) : c.moveTo(px, py); pen = true;
+  });
+  c.stroke();
+  timeAxis(c, W, H, pcm.length / rate);
+}
+
+/* =====================================================================
+   Progress
+   ===================================================================== */
+function renderProgress() {
+  const n = history.length, avg = n ? Math.round(history.reduce((a, b) => a + b.score, 0) / n) : 0;
+  const days = [...new Set(history.map(h => new Date(h.t).toDateString()))];
+  let streak = 0; for (let d = new Date(); days.includes(d.toDateString()); d.setDate(d.getDate() - 1)) streak++;
+  const last10 = history.slice(-10), prev10 = history.slice(-20, -10);
+  const a1 = last10.length ? last10.reduce((a, b) => a + b.score, 0) / last10.length : 0;
+  const a0 = prev10.length ? prev10.reduce((a, b) => a + b.score, 0) / prev10.length : null;
+  const words = [...new Set(history.map(h => h.text.toLowerCase()))].length;
+  $('#stats').innerHTML = `
+    <div class="stat"><span class="muted small">ฝึกไปแล้ว</span><b>${n}</b><span class="muted small">ครั้ง · ${words} คำ</span></div>
+    <div class="stat"><span class="muted small">คะแนนเฉลี่ย</span><b style="color:${colorFor(avg)}">${avg}</b><span class="muted small">จาก 100</span></div>
+    <div class="stat"><span class="muted small">10 ครั้งล่าสุด</span><b>${Math.round(a1)}</b><span class="muted small">${a0 == null ? 'ฝึกต่ออีกนิดเพื่อดูแนวโน้ม' : (a1 >= a0 ? '▲ ดีขึ้น ' : '▼ ลดลง ') + Math.abs(Math.round(a1 - a0)) + ' คะแนน'}</span></div>
+    <div class="stat"><span class="muted small">ฝึกต่อเนื่อง</span><b>🔥 ${streak}</b><span class="muted small">วัน</span></div>`;
+
+  // line chart
+  const pts = history.slice(-30), W = 700, H = 220, l = 34, r = 10, t = 12, b = 26;
+  let s = '';
+  [0, 25, 50, 75, 100].forEach(v => { const y = t + (100 - v) / 100 * (H - t - b); s += `<line x1="${l}" x2="${W - r}" y1="${y}" y2="${y}" stroke="#2a3039"/><text x="${l - 6}" y="${y + 4}" fill="#9aa3ad" font-size="11" text-anchor="end">${v}</text>`; });
+  s += `<rect x="${l}" y="${t}" width="${W - l - r}" height="${(15 / 100) * (H - t - b)}" fill="rgba(34,197,94,.08)"/>`;
+  if (pts.length) {
+    const X = i => l + (pts.length === 1 ? (W - l - r) / 2 : i / (pts.length - 1) * (W - l - r)), Y = v => t + (100 - v) / 100 * (H - t - b);
+    s += `<polyline points="${pts.map((p, i) => X(i) + ',' + Y(p.score)).join(' ')}" fill="none" stroke="#ffd34d" stroke-width="3" stroke-linejoin="round"/>`;
+    pts.forEach((p, i) => s += `<circle cx="${X(i)}" cy="${Y(p.score)}" r="5" fill="${colorFor(p.score)}"><title>${esc(p.text)}: ${p.score}</title></circle>`);
+  } else s += `<text x="${W / 2}" y="${H / 2}" fill="#9aa3ad" font-size="14" text-anchor="middle">ยังไม่มีข้อมูล ลองฝึกสักคำก่อน</text>`;
+  $('#histChart').innerHTML = s;
+
+  // per-word table, weakest first
+  const by = {};
+  history.forEach(h => { const k = h.text; (by[k] = by[k] || []).push(h.score); });
+  const rows = Object.entries(by).map(([k, v]) => ({ k, n: v.length, last: v[v.length - 1], best: Math.max(...v), first: v[0] }))
+    .sort((a, b) => a.best - b.best);
+  $('#histTable').innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r.k)}</td><td>${r.n}</td>
+      <td style="color:${colorFor(r.last)}">${r.last}</td><td style="color:${colorFor(r.best)}">${r.best}</td>
+      <td>${r.n < 2 ? '–' : r.last > r.first ? '▲ +' + (r.last - r.first) : r.last < r.first ? '▼ ' + (r.last - r.first) : '＝'}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="muted">ยังไม่มีประวัติ</td></tr>';
+}
+$('#clearHist').onclick = () => {
+  if (!history.length) return;
+  history = []; store.set('speakly-history', history); renderProgress(); renderList();
+};
+
+/* =====================================================================
+   Settings
+   ===================================================================== */
+function saveSettings() { store.set('speakly-settings', settings); updateModeLabel(); }
+function updateModeLabel() { $('#modeLabel').textContent = settings.key ? '🤖 โหมด AI วิเคราะห์เสียง' : '👂 โหมดระบบรู้จำเสียงของเบราว์เซอร์'; }
+$('#apiKey').value = settings.key; $('#model').value = settings.model; $('#accent').value = settings.accent;
+$('#apiKey').onchange = e => { settings.key = e.target.value.trim(); saveSettings(); };
+$('#model').onchange = e => { settings.model = e.target.value.trim() || 'gemini-flash-latest'; saveSettings(); };
+$('#accent').onchange = e => { settings.accent = e.target.value; saveSettings(); };
+$('#testAI').onclick = async () => {
+  settings.key = $('#apiKey').value.trim(); saveSettings();
+  if (!settings.key) { $('#aiStatus').textContent = 'ยังไม่ได้ใส่ key'; return; }
+  $('#aiStatus').textContent = 'กำลังทดสอบ...';
+  try { const t = await gemini([{ text: 'Reply with the single word: OK' }], false); $('#aiStatus').innerHTML = '<span style="color:#22c55e">✔ เชื่อมต่อ AI ได้</span> (' + esc(t.trim().slice(0, 20)) + ')'; }
+  catch (e) { $('#aiStatus').innerHTML = '<span style="color:#ef4444">✖ ' + esc(e.message) + '</span>'; }
+};
+$('#srStatus').textContent = (window.SpeechRecognition || window.webkitSpeechRecognition)
+  ? 'ระบบรู้จำเสียงของเบราว์เซอร์: พร้อมใช้ (ต้องต่ออินเทอร์เน็ต)'
+  : 'ระบบรู้จำเสียงของเบราว์เซอร์: ไม่รองรับในเบราว์เซอร์นี้ ใช้ Chrome หรือ Safari หรือใส่ Gemini key';
+
+/* init */
+renderCats(); selectItem(BANK[0]); updateModeLabel();
+</script>
+</body>
+</html>
